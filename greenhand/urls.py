@@ -28,6 +28,7 @@ urlpatterns = [
     path('', Home.as_view(), name='landing'),
     path('admin/', admin.site.urls),
     path("accounts/", include('userprofile.urls')),
+    path("oauth/", include('allauth.urls')),
     path("garden/", include('garden.urls')),
     path("plants/", include('plants.urls')),
     path("weather/", include('weather.urls')),

@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}Delete account — Greenhand{% endblock %}
+{% block page_title %}Delete account{% endblock %}
+
+{% block content %}
+  <form method="post" novalidate class="max-w-xl space-y-5 rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+    {% csrf_token %}
+    <div class="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-[13.5px] text-rose-900">
+      This permanently deletes your profile, location, garden, reminders, care logs, problems, harvests, photos, posts, comments, likes and tutor chats. It cannot be undone.
+    </div>
+    {% if needs_password %}
+      <div>
+        <label for="password" class="mb-1.5 block text-[13.5px] font-medium">Enter your password to confirm</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" required class="h-11 w-full rounded-lg border border-line px-3 text-[15px]" />
+      </div>
+    {% else %}
+      <div>
+        <label for="confirm" class="mb-1.5 block text-[13.5px] font-medium">Type {{ word }} to confirm</label>
+        <input type="text" id="confirm" name="confirm" autocomplete="off" required class="h-11 w-full rounded-lg border border-line px-3 text-[15px]" />
+      </div>
+    {% endif %}
+    {% if error %}<p class="text-[13px] text-rose-600" role="alert">{{ error }}</p>{% endif %}
+    <div class="flex gap-3">
+      <button type="submit" class="h-11 rounded-lg bg-rose-600 px-5 text-[15px] font-medium text-white hover:bg-rose-700">Delete everything</button>
+      <a href="{% url 'userprofile:profile_edit' %}" class="flex h-11 items-center rounded-lg border border-line bg-white px-5 text-[15px] font-medium shadow-card hover:bg-mist">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

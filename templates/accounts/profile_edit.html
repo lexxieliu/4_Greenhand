@@ -45,4 +45,10 @@
       <a href="{% url 'userprofile:profile' %}" class="flex h-11 items-center rounded-lg border border-line bg-white px-5 text-[15px] font-medium shadow-card hover:bg-mist">Cancel</a>
     </div>
   </form>
+
+  <section class="mt-6 max-w-2xl rounded-2xl border border-rose-200 bg-white p-6" aria-labelledby="danger-title">
+    <h2 id="danger-title" class="text-[16px] font-semibold text-rose-700">Delete account</h2>
+    <p class="mt-1 text-[14px] text-muted">Permanently erase your account, garden, photos, posts and chats. This cannot be undone.</p>
+    <a href="{% url 'userprofile:delete_account' %}" class="mt-4 inline-flex h-10 items-center rounded-lg border border-rose-300 px-4 text-[14.5px] font-medium text-rose-700 hover:bg-rose-50">Delete my account…</a>
+  </section>
 {% endblock %}

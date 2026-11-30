@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 from greenhand import mock_data as data
 from greenhand.users import current_user
 from notifications import services as notification_services
-from plants.selectors import catalog_by_slug
+from plants.selectors import catalog_by_slug, user_zone
 from weather import services as weather_services
 
 from . import selectors, services
@@ -20,8 +20,9 @@ from .models import UserPlant
 def dashboard(request):
     user = current_user(request)
     notification_services.sync_weather(user)     # may skip today's watering after rain, so run it before reading tasks
+    notification_services.sync_reminders(user)
     plants = selectors.garden(user)
-    catalog = catalog_by_slug()
+    catalog = catalog_by_slug(user_zone(user))
     featured = selectors.featured(plants)
     weather = weather_services.weather_for(user)
     same_plant_slugs = {p["plant_slug"] for p in plants}

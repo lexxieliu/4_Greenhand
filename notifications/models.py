@@ -20,6 +20,7 @@ class Notification(models.Model):
     link_url = models.CharField(max_length=300, blank=True)
     dedupe_key = models.CharField(max_length=80, blank=True)
     read_at = models.DateTimeField(null=True, blank=True)
+    emailed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

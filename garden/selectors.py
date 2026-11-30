@@ -123,7 +123,7 @@ def in_garden_by_slug(user):
 # My Garden page
 # ---------------------------------------------------------------------------
 
-def garden_catalog():
+def garden_catalog(zone):
     """Catalog subset in the shape the My Garden script expects (keyed by slug). Includes unpublished plants
     so existing garden entries resolve; the Add plant dialog only offers published ones."""
     return {
@@ -133,7 +133,7 @@ def garden_catalog():
             "harvestMode": p["harvest_mode"], "published": p["published"],
             "suit": suitability(p)["level"], "suitLabel": suitability(p)["reason"],
         }
-        for p in plant_selectors.catalog_by_slug().values()
+        for p in plant_selectors.catalog_by_slug(zone).values()
     }
 
 
@@ -158,9 +158,10 @@ def weather_summary(weather, alerts):
 
 def garden_payload(user):
     """Everything the My Garden page script needs, passed with |json_script."""
-    plants, catalog = garden(user), plant_selectors.catalog_by_slug()
+    zone = plant_selectors.user_zone(user)
+    plants, catalog = garden(user), plant_selectors.catalog_by_slug(zone)
     weather = weather_services.weather_for(user)
-    return {"today": today().isoformat(), "plants": plants, "catalog": garden_catalog(),
+    return {"today": today().isoformat(), "plants": plants, "catalog": garden_catalog(zone),
             "weather": weather_summary(weather, weather_alerts(weather, plants, catalog))}
 
 

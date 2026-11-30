@@ -43,6 +43,10 @@ INSTALLED_APPS = [
     'community',
     'notifications',
     'analytics',
+    'allauth',
+    'allauth.account',
+    'allauth.socialaccount',
+    'allauth.socialaccount.providers.google',
 ]
 
 MIDDLEWARE = [
@@ -54,6 +58,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'allauth.account.middleware.AccountMiddleware',
 ]
 
 ROOT_URLCONF = 'greenhand.urls'
@@ -142,10 +147,22 @@ LOGIN_URL = 'userprofile:login'
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGIN_URL = "userprofile:login"
-LOGIN_REDIRECT_URL = "garden:dashboard"
+LOGIN_REDIRECT_URL = "userprofile:onboarding"   # sends finished users on to the dashboard
 LOGOUT_REDIRECT_URL = "userprofile:login"
 
-DEFAULT_FROM_EMAIL = "Greenhand <no-reply@greenhand.local>"
+# Email (PRD 3.7): real SMTP when EMAIL_HOST_USER is set in .env, otherwise printed to the terminal.
+# Defaults fit Gmail (use an app password); override EMAIL_HOST / EMAIL_PORT for another provider.
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_HOST = env("EMAIL_HOST", default="smtp.gmail.com")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_TIMEOUT = 10
+EMAIL_BACKEND = ("django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST_USER
+                 else "greenhand.email_backends.PlainConsoleEmailBackend")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default=f"Greenhand <{EMAIL_HOST_USER or 'no-reply@greenhand.local'}>")
+# Absolute links inside emails.
+SITE_URL = env("SITE_URL", default="http://localhost:8000")
 
 # AI Gardening Tutor (tutor app). Public Hugging Face models, downloaded to ~/.cache/huggingface on first use.
 LOCAL_MODEL_ID = env("LOCAL_MODEL_ID", default="Qwen/Qwen2.5-3B-Instruct")
@@ -155,3 +172,26 @@ TUTOR_TIMEOUT_SECONDS = env.int("TUTOR_TIMEOUT_SECONDS", default=60)
 # Photo diagnosis uses the Claude API (needs ANTHROPIC_API_KEY); text chat stays on the local model above.
 DIAGNOSIS_MODEL = env("DIAGNOSIS_MODEL", default="claude-opus-5-5")
 DIAGNOSIS_TIMEOUT_SECONDS = env.int("DIAGNOSIS_TIMEOUT_SECONDS", default=30)
+
+# Google sign-in (FR-01) through django-allauth. Create an OAuth client at console.cloud.google.com with the
+# redirect URI  <SITE_URL>/oauth/google/login/callback/  and put the two values in .env. Without them the
+# "Continue with Google" button is hidden.
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", default="")
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APPS": [{"client_id": GOOGLE_CLIENT_ID, "secret": GOOGLE_CLIENT_SECRET, "key": ""}],
+        "SCOPE": ["profile", "email"],
+    }
+}
+ACCOUNT_ADAPTER = "userprofile.adapters.AccountAdapter"          # email sign-up stays on our own form
+SOCIALACCOUNT_ADAPTER = "userprofile.adapters.SocialAccountAdapter"
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*"]                               # username is generated from the email
+ACCOUNT_EMAIL_VERIFICATION = "none"                              # Google already verified the address
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True                        # Google email = existing account's email: sign in to it
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True

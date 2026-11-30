@@ -159,11 +159,15 @@ class OnboardingTests(TestCase):
 
     def test_choosing_place_saves_rounded_location(self):
         import json
+        from unittest import mock
         place = {k: v for k, v in CHAMPAIGN.items() if k != "label"} | {"latitude": 40.123456, "longitude": -88.249999}
-        response = self.step(1, {"place": json.dumps(place)})
+        with mock.patch("userprofile.views.lookup_hardiness_zone", return_value="6a") as lookup:
+            response = self.step(1, {"place": json.dumps(place)})
         self.assertRedirects(response, reverse("userprofile:onboarding", kwargs={"step": 2}))
         loc = self.user.growing_location
         self.assertEqual((loc.city, str(loc.latitude), str(loc.longitude)), ("Champaign", "40.12000", "-88.25000"))
+        lookup.assert_called_once()
+        self.assertEqual(loc.hardiness_zone, "6a")
 
     def test_garbage_place_is_rejected(self):
         response = self.step(1, {"place": "not json"})
@@ -314,7 +318,8 @@ class ProfilePageTests(TestCase):
         with mock.patch("userprofile.views.search_places", return_value=[CHAMPAIGN]):
             self.assertContains(self.client.post(reverse("userprofile:location_edit"), {"query": "Champaign"}), "Champaign, Illinois")
         place = {k: v for k, v in CHAMPAIGN.items() if k != "label"}
-        response = self.client.post(reverse("userprofile:location_edit"), {"place": json.dumps(place)})
+        with mock.patch("userprofile.views.lookup_hardiness_zone", return_value=""):
+            response = self.client.post(reverse("userprofile:location_edit"), {"place": json.dumps(place)})
         self.assertRedirects(response, reverse("userprofile:profile"))
         self.assertEqual(self.user.growing_location.city, "Champaign")
 
@@ -369,3 +374,90 @@ class SeedMockDataTests(TestCase):
             response = self.client.post(reverse("userprofile:login"), {"email": email, "password": "Sprout123"})
             self.assertRedirects(response, reverse("garden:dashboard"), fetch_redirect_response=False)
             self.client.logout()
+
+
+class HardinessZoneTests(TestCase):
+    def test_zone_from_average_low(self):
+        from .services import zone_from_low_f
+        self.assertEqual(zone_from_low_f(-15), "5b")      # -15..-10 °F
+        self.assertEqual(zone_from_low_f(-20), "5a")
+        self.assertEqual(zone_from_low_f(22), "9a")
+        self.assertEqual(zone_from_low_f(-90), "1a")       # clamped
+        self.assertEqual(zone_from_low_f(80), "13b")
+
+    def test_lookup_averages_each_years_coldest_night(self):
+        import io
+        import json
+        from unittest import mock
+        from . import services
+        daily = {"time": ["2024-01-05", "2024-07-01", "2025-01-20", "2025-02-01"],
+                 "temperature_2m_min": [-25.0, 18.0, -23.0, None]}     # yearly lows -25 and -23 °C -> -24 °C = -11.2 °F
+        body = io.BytesIO(json.dumps({"daily": daily}).encode())
+        with mock.patch.object(services.urllib.request, "urlopen", return_value=body):
+            self.assertEqual(services.lookup_hardiness_zone(41.88, -87.63), "5b")
+
+    def test_lookup_returns_blank_when_offline(self):
+        import urllib.error
+        from unittest import mock
+        from . import services
+        with mock.patch.object(services.urllib.request, "urlopen", side_effect=urllib.error.URLError("down")):
+            self.assertEqual(services.lookup_hardiness_zone(41.88, -87.63), "")
+
+
+class DeleteAccountTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("maya", "maya@example.com", "pass12345")
+        self.client.login(username="maya", password="pass12345")
+        self.url = reverse("userprofile:delete_account")
+
+    def test_page_requires_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    def test_wrong_password_keeps_account(self):
+        response = self.client.post(self.url, {"password": "nope"})
+        self.assertContains(response, "not right")
+        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+    def test_right_password_deletes_user_and_data(self):
+        GrowingLocation.objects.create(user=self.user, city="Chicago", region="IL", latitude="41.88", longitude="-87.63")
+        response = self.client.post(self.url, {"password": "pass12345"})
+        self.assertRedirects(response, reverse("landing"), fetch_redirect_response=False)
+        self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
+        self.assertFalse(GrowingLocation.objects.exists())
+        self.assertFalse(Profile.objects.exists())
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_google_only_account_confirms_by_typing_delete(self):
+        self.user.set_unusable_password()
+        self.user.save()
+        self.client.force_login(self.user)
+        self.assertContains(self.client.post(self.url, {"confirm": "no"}), "Type DELETE")
+        self.client.post(self.url, {"confirm": "DELETE"})
+        self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
+
+    def test_uploaded_files_are_removed(self):
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+        profile = Profile.objects.get(user=self.user)
+        profile.avatar.save("a.png", ContentFile(b"x"), save=True)
+        name = profile.avatar.name
+        self.assertTrue(default_storage.exists(name))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.url, {"password": "pass12345"})
+        self.assertFalse(default_storage.exists(name))
+
+
+class GoogleSignInTests(TestCase):
+    def test_button_hidden_without_credentials(self):
+        self.assertNotContains(self.client.get(reverse("userprofile:login")), "Continue with Google")
+
+    def test_button_shown_with_credentials(self):
+        with self.settings(GOOGLE_CLIENT_ID="id", GOOGLE_CLIENT_SECRET="secret"):
+            response = self.client.get(reverse("userprofile:login"))
+        self.assertContains(response, "Continue with Google")
+        self.assertContains(response, "/oauth/google/login/")
+
+    def test_allauth_email_signup_is_closed(self):
+        response = self.client.post("/oauth/signup/", {"email": "x@example.com", "password1": "pass12345Aa"})
+        self.assertFalse(User.objects.filter(email="x@example.com").exists())

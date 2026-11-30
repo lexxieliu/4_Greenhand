@@ -11,6 +11,7 @@ urlpatterns = [
     path("register/", views.signup_view, name="signup"),
     path("profile/", views.profile, name="profile"),
     path("profile/edit/", views.profile_edit, name="profile_edit"),
+    path("profile/delete/", views.delete_account_view, name="delete_account"),
     path("profile/location/", views.location_edit, name="location_edit"),
     path("onboarding/", views.onboarding, name="onboarding"),
     path("onboarding/<int:step>/", views.onboarding, name="onboarding"),

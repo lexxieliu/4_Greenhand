@@ -115,7 +115,7 @@ class GardenContext:
         lines = [f"Today: {self.today:%A, %B} {self.today.day}, {self.today.year}"]
         if location:
             place = ", ".join(_text(p, 100) for p in (location.city, location.region) if p)
-            lines.append(f"Location: {place}, hardiness zone {_text(user_zone(), 5)}")
+            lines.append(f"Location: {place}, hardiness zone {_text(user_zone(self.user), 5)}")
         if profile:
             grower = [profile.get_experience_level_display(), profile.get_space_type_display(),
                       profile.get_sunlight_level_display()]

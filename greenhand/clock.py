@@ -1,19 +1,15 @@
 """The app's notion of "today".
 
-The preview still shows mock weather written relative to mock_data.TODAY (Oct 13, 2026), so the
-garden uses the same date to keep "days since planting", reminders and frost alerts consistent.
-When live weather lands (Area 3), return timezone.localdate() here instead.
+Every app reads the date from here instead of calling timezone.localdate() directly, so tests and demo
+data have one place to pin it. Weather is live (weather/services.py), so this is the real date.
 """
 from django.utils import timezone
 
-from greenhand import mock_data
-
 
 def today():
-    return mock_data.TODAY
+    return timezone.localdate()
 
 
 def now():
-    """The current time on the app's "today", so timestamps (resolved, first harvest …) match the dates
-    the garden shows. Equal to timezone.now() once today() returns the real date."""
-    return timezone.now() + (today() - timezone.localdate())
+    """The current time. Kept so callers that stamp events (resolved, first harvest …) need no change."""
+    return timezone.now()

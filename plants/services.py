@@ -31,7 +31,8 @@ def suitability(plant, month=None):
     if not months and plant["indoor_friendly"]:
         level, reason = "great", "Grows indoors all year"
     elif month in months:
-        level, reason = "great", f"Ideal planting time in zone {selectors.user_zone()}"
+        estimated = " (estimated)" if plant["zone_estimated"] else ""
+        level, reason = "great", f"Ideal planting time in zone {plant['zone']}{estimated}"
     elif plant["indoor_friendly"]:
         level, reason = "care", "Out of season outside — grow it indoors on a sunny sill"
     else:
@@ -74,9 +75,9 @@ def enrich(plant, in_garden=()):
     }
 
 
-def filter_catalog(params, in_garden_by_slug):
+def filter_catalog(params, in_garden_by_slug, zone=selectors.BASE_ZONE):
     """Apply the GET filters from the Pick a Plant page (FR-10) and sort by suitability."""
-    plants = [enrich(p, in_garden_by_slug.get(p["slug"], ())) for p in selectors.catalog()]
+    plants = [enrich(p, in_garden_by_slug.get(p["slug"], ())) for p in selectors.catalog(zone)]
     q = params.get("q", "").strip().lower()
     if q:
         plants = [p for p in plants if q in p["common_name"].lower() or q in p["scientific_name"].lower()]

@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 from .forms import (ExperienceForm, LocationChoiceForm, LocationSearchForm, LoginForm, ProfileForm,
                     SignupForm, SpaceForm, SunlightForm)
 from .models import GrowingLocation, Profile
-from .services import GeocodingError, search_places
+from .services import GeocodingError, delete_account, lookup_hardiness_zone, search_places
 
 REMEMBER_ME_SECONDS = 60 * 60 * 24 * 30
 
@@ -82,7 +82,9 @@ def _location_step(request, location, done_url):
         except (ValueError, TypeError):
             choice = LocationChoiceForm({})
         if choice.is_valid():
-            GrowingLocation.objects.update_or_create(user=request.user, defaults=choice.cleaned_data)
+            place = choice.cleaned_data
+            zone = lookup_hardiness_zone(place["latitude"], place["longitude"])   # "" if offline: 5b is used
+            GrowingLocation.objects.update_or_create(user=request.user, defaults={**place, "hardiness_zone": zone})
             return redirect(done_url), context
         context["error"] = "Pick one of the places below."
 
@@ -166,3 +168,29 @@ def location_edit(request):
         messages.success(request, "Location updated.")
         return done
     return render(request, "accounts/onboarding.html", {**context, "step": 1, "standalone": True})
+
+
+DELETE_WORD = "DELETE"
+
+
+@login_required
+def delete_account_view(request):
+    """Permanently delete the account and all its data. Confirm with the password, or by typing DELETE
+    for accounts that sign in with Google only (no password)."""
+    user = request.user
+    needs_password = user.has_usable_password()
+    error = ""
+    if request.method == "POST":
+        if needs_password:
+            confirmed = user.check_password(request.POST.get("password", ""))
+            error = "" if confirmed else "That password is not right."
+        else:
+            confirmed = request.POST.get("confirm", "").strip() == DELETE_WORD
+            error = "" if confirmed else f"Type {DELETE_WORD} to confirm."
+        if confirmed:
+            logout(request)
+            delete_account(user)
+            messages.info(request, "Your account and all its data have been deleted.")
+            return redirect("landing")
+    return render(request, "accounts/delete_account.html", {"needs_password": needs_password, "error": error,
+                                                            "word": DELETE_WORD})

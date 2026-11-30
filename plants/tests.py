@@ -1,6 +1,7 @@
 """Plant catalog tests. Run with: python manage.py test --settings=greenhand.settings.test"""
-from datetime import timedelta
+from datetime import date, timedelta
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.management import call_command
@@ -10,6 +11,7 @@ from django.urls import reverse
 from garden.models import UserPlant
 from greenhand.clock import today
 from greenhand.users import DEMO_USERNAME
+from userprofile.models import GrowingLocation
 
 from . import selectors, services
 from .models import Plant, PlantProblemSummary
@@ -31,17 +33,36 @@ class SeedTests(CatalogTestCase):
         self.assertEqual(PlantProblemSummary.objects.filter(plant=basil).count(), 3)
 
 
+@patch("plants.services.today", return_value=date(2026, 10, 13))
 class SuitabilityTests(CatalogTestCase):
-    """The preview clock is Oct 13 in zone 5b."""
+    """Pinned to Oct 13 in zone 5b, because suitability depends on the month."""
 
     def suit(self, slug):
         return services.suitability(selectors.plant_dict(Plant.objects.get(slug=slug)))["level"]
 
-    def test_badges(self):
+    def test_badges(self, _today):
         self.assertEqual(self.suit("lettuce"), "great")          # sown in October in zone 5b
         self.assertEqual(self.suit("microgreens"), "great")      # indoors all year
         self.assertEqual(self.suit("basil"), "care")             # out of season, but can grow indoors
         self.assertEqual(self.suit("cherry-tomato"), "no")       # out of season and not indoor-friendly
+
+
+class ZoneTests(CatalogTestCase):
+    def test_other_zones_shift_planting_months(self):
+        basil, garlic = Plant.objects.get(slug="basil"), Plant.objects.get(slug="garlic")
+        self.assertEqual(selectors.planting_months(basil, "5b"), ([5, 6, 7], False))
+        self.assertEqual(selectors.planting_months(basil, "6a"), ([5, 6, 7], True))      # half a zone: no shift
+        self.assertEqual(selectors.planting_months(basil, "9b"), ([3, 4, 5], True))      # 4 zones warmer: spring 2 months earlier
+        self.assertEqual(selectors.planting_months(basil, "3b"), ([6, 7, 8], True))      # 2 zones colder: a month later
+        self.assertEqual(selectors.planting_months(garlic, "9b")[0], [1, 12])             # Oct-Nov fall planting moves later
+
+    def test_user_zone_comes_from_their_location(self):
+        user = User.objects.create_user("grower")
+        self.assertEqual(selectors.user_zone(user), "5b")                                 # no location yet
+        GrowingLocation.objects.create(user=user, city="Austin", latitude="30.27", longitude="-97.74", hardiness_zone="9a")
+        self.assertEqual(selectors.user_zone(user), "9a")
+        dict_ = selectors.plant_dict(Plant.objects.get(slug="basil"), "9a")
+        self.assertEqual((dict_["zone"], dict_["zone_estimated"], dict_["planting_months"]), ("9a", True, [3, 4, 5]))
 
 
 class FilterTests(CatalogTestCase):

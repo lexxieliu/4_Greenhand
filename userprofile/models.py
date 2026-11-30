@@ -70,6 +70,8 @@ class GrowingLocation(models.Model):
     latitude = models.DecimalField(max_digits=8, decimal_places=5)
     longitude = models.DecimalField(max_digits=8, decimal_places=5)
     timezone = models.CharField(max_length=50, blank=True, default="")
+    hardiness_zone = models.CharField(max_length=5, blank=True, default="",
+                                      help_text="USDA zone, e.g. 5b, derived from climate data when the location is saved")
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='growing_location')
 

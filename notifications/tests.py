@@ -1,6 +1,7 @@
 from unittest import mock
 
 from django.contrib.auth.models import User
+from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase
@@ -150,3 +151,50 @@ class WeatherRuleTests(TestCase):
             services.sync_weather(self.user)
         fetch.assert_not_called()
         self.assertEqual(Notification.objects.count(), 0)
+
+
+class EmailTests(TestCase):
+    def setUp(self):
+        call_command("seed_plants", verbosity=0)
+        self.user = User.objects.create_user("maya", "maya@example.com", "pass12345")
+        self.basil = garden_services.start_growing(self.user, Plant.objects.get(slug="basil"), nickname="Balcony Basil",
+                                                   planted_on=today(), start_method="seedling", setting="outdoor")
+        Reminder.objects.filter(user=self.user).update(is_active=False)
+        self.reminder = Reminder.objects.create(user=self.user, user_plant=self.basil, type="water", title="Water basil",
+                                                next_due_on=today(), time="00:00")
+
+    def test_due_reminder_is_emailed_once(self):
+        services.sync_reminders(self.user)
+        services.sync_reminders(self.user)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["maya@example.com"])
+        self.assertIn("Water basil", mail.outbox[0].subject)
+        self.assertIsNotNone(Notification.objects.get(recipient=self.user).emailed_at)
+
+    def test_reminder_not_yet_due_is_not_emailed(self):
+        Reminder.objects.filter(pk=self.reminder.pk).update(next_due_on=today() + timezone.timedelta(days=2))
+        services.sync_reminders(self.user)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_email_flag_off_keeps_it_in_app_only(self):
+        Reminder.objects.filter(pk=self.reminder.pk).update(notify_email=False)
+        services.sync_reminders(self.user)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(Notification.objects.filter(recipient=self.user).count(), 1)
+
+    def test_user_preference_switches_reminder_emails_off(self):
+        profile = self.user.user_related_profile
+        profile.notification_prefs = {"email_reminders": False}
+        profile.save()
+        services.sync_reminders(self.user)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(Notification.objects.filter(recipient=self.user).count(), 1)
+
+    def test_smtp_failure_does_not_raise(self):
+        with mock.patch("notifications.services.send_mail", side_effect=OSError("smtp down")):
+            services.sync_reminders(self.user)
+        self.assertIsNone(Notification.objects.get(recipient=self.user).emailed_at)
+
+    def test_comment_notifications_are_not_emailed(self):
+        services.notify(self.user, Type.COMMENT, "Dave commented")
+        self.assertEqual(len(mail.outbox), 0)

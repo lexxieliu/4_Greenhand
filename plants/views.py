@@ -24,8 +24,9 @@ def _in_garden(request):
 @login_required
 def plant_list(request):
     params = request.GET
-    plants = services.filter_catalog(params, _in_garden(request))
-    all_plants = [services.enrich(p) for p in selectors.catalog()]
+    zone = selectors.user_zone(request.user)
+    plants = services.filter_catalog(params, _in_garden(request), zone)
+    all_plants = [services.enrich(p) for p in selectors.catalog(zone)]
     return render(request, "plants/plant_list.html", {
         "plants": plants,
         "total": len(all_plants),
@@ -44,8 +45,9 @@ def plant_detail(request, slug):
     if not plant:
         raise Http404("Plant not found")
     in_garden = _in_garden(request)
-    plant = services.enrich(selectors.plant_dict(plant), in_garden.get(slug, ()))
-    related = [services.enrich(p) for p in selectors.catalog() if p["category"] == plant["category"] and p["slug"] != slug][:3]
+    zone = selectors.user_zone(request.user)
+    plant = services.enrich(selectors.plant_dict(plant, zone), in_garden.get(slug, ()))
+    related = [services.enrich(p) for p in selectors.catalog(zone) if p["category"] == plant["category"] and p["slug"] != slug][:3]
     posts = [p for p in data.POSTS if p["plant_slug"] == slug][:2]
     return render(request, "plants/plant_detail.html", {
         "plant": plant,
