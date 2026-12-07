@@ -14,7 +14,7 @@ from greenhand.clock import today
 from plants.models import Plant
 
 from . import queries
-from .models import AnalyticsEvent
+from .models import AIRequest, AnalyticsEvent
 from .services import track
 
 
@@ -107,3 +107,19 @@ class RetentionTests(TestCase):
         call_command("metrics", stdout=out)
         self.assertIn("North Star", out.getvalue())
         self.assertIn("D30 retention: n/a", out.getvalue())
+
+
+class AIAnalyticsPageTests(TestCase):
+    def test_page_and_data_are_open_without_login(self):
+        self.assertEqual(self.client.get("/analytics/").status_code, 200)
+        self.assertEqual(self.client.get("/analytics/data/").json(), {"rows": []})
+
+    def test_data_row_shape(self):
+        AIRequest.objects.create(feature="tutor_chat", intent="Watering", query="q", pattern="with_photo",
+                                 input_tokens=100, output_tokens=50, latency_ms=1200, cost_usd="0.0001", feedback=1)
+        row = self.client.get("/analytics/data/").json()["rows"][0]
+        self.assertEqual((row["input_type"], row["total_tokens"], row["feedback"], row["status"]), ("with_photo", 150, "up", "ok"))
+
+    def test_seed_command_fills_the_log(self):
+        call_command("seed_ai_requests", "--days", "3", stdout=StringIO())
+        self.assertGreater(AIRequest.objects.count(), 0)

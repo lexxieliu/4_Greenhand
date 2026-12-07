@@ -35,6 +35,7 @@ urlpatterns = [
     path("community/", include('community.urls')),
     path("tutor/", include('tutor.urls')),
     path("notifications/", include('notifications.urls')),
+    path("analytics/", include('analytics.urls')),
 ]
 
 if settings.DEBUG:

@@ -1,0 +1,28 @@
+/* AI analytics dashboard — builds on app.css tokens (--gh-*). */
+.an-kpi { display: flex; flex-direction: column; gap: 2px; border-radius: 1rem; background: #fff; padding: 1rem 1.1rem; box-shadow: 0 1px 2px rgba(11,26,16,.06), 0 0 0 1px rgba(11,26,16,.06); }
+.an-kl { font-size: 12.5px; color: #5b6b60; }
+.an-kv { font-family: "Inter Tight", Inter, sans-serif; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.an-delta { font-size: 12px; color: #5b6b60; font-variant-numeric: tabular-nums; }
+.an-delta.good { color: #15803d; }
+.an-delta.bad { color: #be123c; }
+.an-take { margin: 6px 0 14px; max-width: 80ch; font-size: 14px; line-height: 1.55; }
+.an-take b { font-weight: 600; color: var(--gh-forest); }
+.an-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1.25rem; }
+.an-card { min-width: 0; border-radius: 1rem; background: #fff; padding: 1.25rem; box-shadow: 0 1px 2px rgba(11,26,16,.06), 0 0 0 1px rgba(11,26,16,.06); }
+.an-card h3 { font-family: "Inter Tight", Inter, sans-serif; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.an-wide { grid-column: 1 / -1; }
+.an-q { margin: 2px 0 10px; font-size: 12.5px; color: #5b6b60; }
+.an-cap { margin-top: 8px; font-size: 12px; color: #5b6b60; }
+.an-chart { position: relative; min-height: 120px; }
+.an-chart svg { display: block; max-width: 100%; overflow: visible; }
+.an-chart text { fill: #5b6b60; font-size: 11.5px; font-family: Inter, sans-serif; }
+.an-chart text.cat, .an-chart text.val { fill: var(--gh-ink); }
+.an-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 6px; font-size: 12px; color: #5b6b60; }
+.an-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+.an-tip { position: absolute; z-index: 2; pointer-events: none; white-space: nowrap; border-radius: 8px; background: #fff; padding: 6px 9px; font-size: 12px; color: #5b6b60; box-shadow: 0 8px 24px -8px rgba(11,36,22,.35), 0 0 0 1px rgba(11,26,16,.08); }
+.an-tip div:first-child { font-weight: 600; color: var(--gh-ink); }
+.an-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.an-table th, .an-table td { padding: 8px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--gh-line); }
+.an-table th { font-size: 12px; font-weight: 500; color: #5b6b60; }
+.an-table .n { text-align: right; }
+.an-table td:first-child { white-space: normal; min-width: 180px; }
